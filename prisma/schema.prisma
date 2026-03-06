@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceRole {
+  owner
+  editor
+  viewer
+}
+
+enum RecipeSource {
+  ai
+  manual
+}
+
+enum MealType {
+  lunch
+  dinner
+}
+
+enum ShareResourceType {
+  grocery
+  inventory
+  meal_plan
+}
+
+enum SharePermission {
+  viewer
+  editor
+}
+
+model User {
+  id             String            @id @default(cuid())
+  email          String            @unique
+  name           String?
+  avatarUrl      String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  ownedWorkspaces Workspaces[]     @relation("WorkspaceOwner")
+  memberships    WorkspaceMember[]
+}
+
+model Workspaces {
+  id             String            @id @default(cuid())
+  ownerUserId    String
+  name           String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  owner          User              @relation("WorkspaceOwner", fields: [ownerUserId], references: [id])
+  members        WorkspaceMember[]
+  groceryItems   GroceryItem[]
+  inventoryItems InventoryItem[]
+  mealPlans      MealPlan[]
+  shareLinks     ShareLink[]
+}
+
+model WorkspaceMember {
+  id          String        @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        WorkspaceRole
+  invitedAt   DateTime      @default(now())
+  joinedAt    DateTime?
+  workspace   Workspaces    @relation(fields: [workspaceId], references: [id])
+  user        User          @relation(fields: [userId], references: [id])
+
+  @@unique([workspaceId, userId])
+}
+
+model GroceryItem {
+  id          String      @id @default(cuid())
+  workspaceId String
+  name        String
+  category    String?
+  quantity    Float?
+  unit        String?
+  note        String?
+  purchased   Boolean     @default(false)
+  createdBy   String
+  updatedBy   String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  workspace   Workspaces  @relation(fields: [workspaceId], references: [id])
+}
+
+model InventoryItem {
+  id          String      @id @default(cuid())
+  workspaceId String
+  name        String
+  category    String?
+  quantity    Float?
+  unit        String?
+  expiryDate  DateTime?
+  createdBy   String
+  updatedBy   String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  workspace   Workspaces  @relation(fields: [workspaceId], references: [id])
+}
+
+model Recipe {
+  id           String          @id @default(cuid())
+  title        String
+  cookTimeMin  Int
+  difficulty   String
+  cuisineType  String
+  ingredients  Json
+  steps        Json
+  source       RecipeSource
+  createdAt    DateTime        @default(now())
+  mealPlanItems MealPlanItem[]
+}
+
+model MealPlan {
+  id            String         @id @default(cuid())
+  workspaceId   String
+  weekStartDate DateTime
+  createdBy     String
+  createdAt     DateTime       @default(now())
+  workspace     Workspaces     @relation(fields: [workspaceId], references: [id])
+  items         MealPlanItem[]
+}
+
+model MealPlanItem {
+  id         String     @id @default(cuid())
+  mealPlanId String
+  date       DateTime
+  mealType   MealType
+  recipeId   String
+  generated  Boolean    @default(true)
+  mealPlan   MealPlan   @relation(fields: [mealPlanId], references: [id])
+  recipe     Recipe     @relation(fields: [recipeId], references: [id])
+}
+
+model ShareLink {
+  id           String            @id @default(cuid())
+  workspaceId  String
+  resourceType ShareResourceType
+  resourceId   String
+  permission   SharePermission
+  token        String            @unique
+  revokedAt    DateTime?
+  expiresAt    DateTime?
+  createdBy    String
+  createdAt    DateTime          @default(now())
+  workspace    Workspaces        @relation(fields: [workspaceId], references: [id])
+}
